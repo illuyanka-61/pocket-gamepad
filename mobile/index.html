@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#0c0e12">
+  <title>PocketGamepad — Mobile Controller</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Portrait orientation advisory banner -->
+  <div id="orientation-warning" class="orientation-warning">
+    <div class="warning-content">
+      <div class="warning-icon">🔄</div>
+      <h2>Rotate Device to Landscape</h2>
+      <p>PocketGamepad is designed for two-thumb landscape play.</p>
+    </div>
+  </div>
+
+  <div id="gamepad-container" class="gamepad-container">
+    <!-- Top Shoulder Row: Triggers, Bumpers & Status/Debug Toggle -->
+    <header class="shoulder-row">
+      <!-- Left Shoulder: LT (Analog) & LB (Digital) -->
+      <div class="shoulder-group left-shoulder">
+        <div class="trigger-container" id="control-lt" data-trigger="lt" aria-label="Left Trigger">
+          <div class="trigger-label">LT</div>
+          <div class="trigger-track">
+            <div class="trigger-fill" id="fill-lt"></div>
+          </div>
+          <div class="trigger-value" id="val-lt">0.00</div>
+        </div>
+        <button type="button" class="bumper-btn" id="btn-lb" data-button="lb" aria-label="Left Bumper">LB</button>
+      </div>
+
+      <!-- Top Center: Connection Status Pill & Debug Toggle -->
+      <div class="top-center-status">
+        <button type="button" class="connection-pill-btn" id="btn-connection-toggle" title="Wi-Fi Connection Settings">
+          <span class="status-dot disconnected" id="status-dot"></span>
+          <span class="status-text" id="status-text">Disconnected</span>
+        </button>
+
+        <button type="button" class="debug-toggle-btn" id="btn-debug-toggle" title="Toggle Debug Panel">
+          ⚙ DEBUG
+        </button>
+      </div>
+
+      <!-- Right Shoulder: RB (Digital) & RT (Analog) -->
+      <div class="shoulder-group right-shoulder">
+        <button type="button" class="bumper-btn" id="btn-rb" data-button="rb" aria-label="Right Bumper">RB</button>
+        <div class="trigger-container" id="control-rt" data-trigger="rt" aria-label="Right Trigger">
+          <div class="trigger-label">RT</div>
+          <div class="trigger-track">
+            <div class="trigger-fill" id="fill-rt"></div>
+          </div>
+          <div class="trigger-value" id="val-rt">0.00</div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Controller Body: Left Wing, Center Console, Right Wing -->
+    <main class="controller-body">
+      <!-- Left Side: Left Analog Stick (top) + D-Pad (bottom) -->
+      <section class="thumb-section left-section">
+        <div class="joystick-wrapper" id="wrapper-left-stick">
+          <div class="joystick-base" id="base-left-stick" data-stick="left" aria-label="Left Analog Stick">
+            <div class="joystick-crosshairs"></div>
+            <div class="joystick-nub" id="nub-left-stick">
+              <div class="nub-cap">LS</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="dpad-wrapper" id="dpad-container">
+          <div class="dpad" role="group" aria-label="Directional Pad">
+            <button type="button" class="dpad-btn dpad-up" id="btn-dpad-up" data-button="dpad_up" aria-label="D-Pad Up">▲</button>
+            <button type="button" class="dpad-btn dpad-left" id="btn-dpad-left" data-button="dpad_left" aria-label="D-Pad Left">◀</button>
+            <div class="dpad-center"></div>
+            <button type="button" class="dpad-btn dpad-right" id="btn-dpad-right" data-button="dpad_right" aria-label="D-Pad Right">▶</button>
+            <button type="button" class="dpad-btn dpad-down" id="btn-dpad-down" data-button="dpad_down" aria-label="D-Pad Down">▼</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Center Console: Xbox Emblem, Back/View, Start/Menu -->
+      <section class="center-section" aria-label="Center Controls">
+        <button type="button" class="xbox-emblem-btn" id="btn-guide" data-button="guide" aria-label="Xbox Guide" title="Xbox / Guide">
+          <svg class="xbox-icon" viewBox="0 0 100 100" aria-hidden="true">
+            <circle cx="50" cy="50" r="46" class="emblem-ring" />
+            <path d="M 23 28 C 35 48 44 65 50 88 C 56 65 65 48 77 28 C 66 18 34 18 23 28 Z" class="emblem-x-cut" />
+            <path d="M 16 38 C 22 55 35 74 46 91 C 30 85 18 70 16 38 Z" class="emblem-side-left" />
+            <path d="M 84 38 C 78 55 65 74 54 91 C 70 85 82 70 84 38 Z" class="emblem-side-right" />
+          </svg>
+        </button>
+
+        <div class="center-menu-row">
+          <button type="button" class="menu-btn" id="btn-back" data-button="back" title="Back / View" aria-label="Back / View">
+            <span class="btn-icon">⧉</span>
+            <span class="btn-text">BACK</span>
+          </button>
+
+          <button type="button" class="menu-btn" id="btn-start" data-button="start" title="Start / Menu" aria-label="Start / Menu">
+            <span class="btn-icon">☰</span>
+            <span class="btn-text">START</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Right Side: ABXY Diamond (top) + Right Analog Stick (bottom) -->
+      <section class="thumb-section right-section">
+        <div class="abxy-cluster" id="abxy-container" role="group" aria-label="Action Buttons">
+          <button type="button" class="face-btn btn-y" id="btn-y" data-button="y" aria-label="Y Button">Y</button>
+          <div class="abxy-middle-row">
+            <button type="button" class="face-btn btn-x" id="btn-x" data-button="x" aria-label="X Button">X</button>
+            <div class="abxy-spacer"></div>
+            <button type="button" class="face-btn btn-b" id="btn-b" data-button="b" aria-label="B Button">B</button>
+          </div>
+          <button type="button" class="face-btn btn-a" id="btn-a" data-button="a" aria-label="A Button">A</button>
+        </div>
+
+        <div class="joystick-wrapper" id="wrapper-right-stick">
+          <div class="joystick-base" id="base-right-stick" data-stick="right" aria-label="Right Analog Stick">
+            <div class="joystick-crosshairs"></div>
+            <div class="joystick-nub" id="nub-right-stick">
+              <div class="nub-cap">RS</div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Floating Debug Panel (Toggleable) -->
+    <aside id="debug-panel" class="debug-panel hidden" aria-label="State Debug Panel">
+      <div class="debug-header">
+        <span class="debug-title">Diagnostics & State Monitor</span>
+        <span class="debug-pointers">Pointers: <strong id="debug-pointer-count">0</strong></span>
+      </div>
+      <div class="debug-grid">
+        <div class="debug-cell">
+          <span class="debug-metric-label">Left Stick (LS):</span>
+          <span class="debug-metric-val" id="debug-ls">X: +0.00 | Y: +0.00</span>
+        </div>
+        <div class="debug-cell">
+          <span class="debug-metric-label">Right Stick (RS):</span>
+          <span class="debug-metric-val" id="debug-rs">X: +0.00 | Y: +0.00</span>
+        </div>
+        <div class="debug-cell">
+          <span class="debug-metric-label">Triggers:</span>
+          <span class="debug-metric-val" id="debug-triggers">LT: 0.00 | RT: 0.00</span>
+        </div>
+        <div class="debug-cell full-width">
+          <span class="debug-metric-label">Pressed Buttons:</span>
+          <div class="debug-badges" id="debug-buttons">
+            <span class="badge-none">None</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Milestone 3: Connection Settings & Test Modal -->
+    <div id="connection-modal" class="connection-modal hidden" aria-label="Wi-Fi Connection Settings">
+      <div class="modal-card">
+        <div class="modal-header">
+          <span class="modal-title">Laptop Wi-Fi Connection</span>
+          <button type="button" class="modal-close-btn" id="btn-modal-close" aria-label="Close">✕</button>
+        </div>
+        
+        <div class="modal-body">
+          <label class="modal-label" for="input-server-url">WebSocket Server Address:</label>
+          <div class="modal-input-group">
+            <input type="text" id="input-server-url" class="modal-input" placeholder="ws://192.168.1.x:8765" spellcheck="false" autocomplete="off">
+          </div>
+
+          <div class="modal-actions-row">
+            <button type="button" class="action-btn connect-btn" id="btn-modal-connect">Connect</button>
+            <button type="button" class="action-btn disconnect-btn" id="btn-modal-disconnect">Disconnect</button>
+          </div>
+
+          <div class="modal-test-section">
+            <label class="modal-label">Connection Diagnostics:</label>
+            <div class="test-actions-row">
+              <button type="button" class="action-btn test-btn" id="btn-modal-test">Send Test Message</button>
+            </div>
+            <div class="test-feedback" id="test-feedback">Awaiting test...</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/connection.js"></script>
+  <script src="js/controller.js"></script>
+  <script src="js/controls.js"></script>
+</body>
+</html>
