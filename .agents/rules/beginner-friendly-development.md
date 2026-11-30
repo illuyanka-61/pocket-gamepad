@@ -17,3 +17,4 @@ description: "Keep PocketGamepad implementation beginner-friendly, incremental, 
 - Keep virtual gamepad-specific code behind an adapter; backend selection requires research and user approval.
 - On network disconnect, the eventual desktop implementation must reset every button, stick, and trigger to neutral.
 - Update the roadmap and relevant documentation when approved implementation status or decisions change.
+- Before completing any phase or milestone, save a structured `.md` report inside `report/` (following `docs/AI_INSTRUCTIONS.md`), state its exact relative path in the final response, and never start the next stage before the current report exists.

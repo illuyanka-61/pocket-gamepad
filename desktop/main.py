@@ -1,11 +1,11 @@
 """
 PocketGamepad — Desktop Application Entry Point
-Milestone 4: Controller Input Processing
+Milestone 5 (Phase A): Virtual Controller Backend Integration
 
 This is the main entry point to start the Windows desktop application.
-It parses command-line arguments, configures logging, sets up signal handlers
-for graceful shutdown, initializes the authoritative controller state and
-input validator, and launches either the GUI status window or console mode.
+It parses command-line arguments, configures logging, initializes the
+authoritative controller state, input processor, receiver server, and optional
+replaceable gamepad backend, and launches either the GUI or console mode.
 """
 
 import argparse
@@ -13,9 +13,11 @@ import logging
 import signal
 import sys
 import time
+from typing import Optional
 
 from .app_state import AppStateManager, ReceiverState
 from .controller_state import ControllerStateManager
+from .gamepad import GamepadBackend, HidMaestroBackend, MockGamepadBackend
 from .input_processor import InputProcessor
 from .server import ReceiverServer
 
@@ -24,7 +26,7 @@ def configure_logging(level_name: str = "INFO") -> None:
     """
     Configures clean, understandable console logging with timestamps.
     """
-    numeric_level = getattr(logging.LogLevels if hasattr(logging, "LogLevels") else logging, level_name.upper(), logging.INFO)
+    numeric_level = getattr(logging, level_name.upper(), logging.INFO)
     log_format = "%(asctime)s [%(levelname)s] %(name)s: %(message)s"
     date_format = "%H:%M:%S"
 
@@ -41,7 +43,7 @@ def parse_arguments() -> argparse.Namespace:
     Defines and parses command-line flags for the desktop application.
     """
     parser = argparse.ArgumentParser(
-        description="PocketGamepad — Windows Desktop Receiver (Milestone 4)",
+        description="PocketGamepad — Windows Desktop Receiver (Milestone 5 Phase A)",
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
 
@@ -57,6 +59,14 @@ def parse_arguments() -> argparse.Namespace:
         type=int,
         default=8765,
         help="Port number for the receiver.",
+    )
+
+    parser.add_argument(
+        "--backend",
+        type=str,
+        default="hidmaestro",
+        choices=["hidmaestro", "mock", "none"],
+        help="Gamepad backend adapter to use ('hidmaestro' uses UMDF2 Xbox 360 wired profile).",
     )
 
     parser.add_argument(
@@ -82,7 +92,52 @@ def parse_arguments() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def run_console_mode(server: ReceiverServer, state_manager: AppStateManager, auto_start: bool = True) -> int:
+def create_gamepad_backend(backend_name: str) -> Optional[GamepadBackend]:
+    """Creates the configured GamepadBackend adapter instance."""
+    if backend_name == "hidmaestro":
+        return HidMaestroBackend()
+    if backend_name == "mock":
+        return MockGamepadBackend()
+    return None
+
+
+def bind_backend_to_state(
+    controller_state: ControllerStateManager,
+    state_manager: AppStateManager,
+    gamepad_backend: Optional[GamepadBackend],
+) -> None:
+    """
+    Wires authoritative controller state changes and connection lifecycle resets
+    to the gamepad backend without coupling ReceiverServer to any driver.
+    """
+    if gamepad_backend is None:
+        return
+
+    logger = logging.getLogger("PocketGamepad.Main")
+
+    def on_controller_change(snapshot: dict) -> None:
+        try:
+            gamepad_backend.update_state(snapshot)
+        except Exception as err:
+            logger.warning("Gamepad backend update error (receiver continues): %s", err)
+
+    def on_connection_change(new_state: ReceiverState) -> None:
+        if new_state in (ReceiverState.READY, ReceiverState.STOPPED, ReceiverState.DISCONNECTED, ReceiverState.ERROR):
+            try:
+                gamepad_backend.reset()
+            except Exception as err:
+                logger.warning("Gamepad backend reset error: %s", err)
+
+    controller_state.add_listener(on_controller_change)
+    state_manager.add_listener(on_connection_change)
+
+
+def run_console_mode(
+    server: ReceiverServer,
+    state_manager: AppStateManager,
+    gamepad_backend: Optional[GamepadBackend] = None,
+    auto_start: bool = True,
+) -> int:
     """
     Runs the receiver in terminal console mode with graceful Ctrl+C handling.
     """
@@ -97,7 +152,6 @@ def run_console_mode(server: ReceiverServer, state_manager: AppStateManager, aut
             logger.info("Shutdown signal received (Ctrl+C). Cleaning up...")
             stop_requested = True
 
-    # Register OS signal handlers for clean exit
     signal.signal(signal.SIGINT, handle_signal)
     signal.signal(signal.SIGTERM, handle_signal)
     if hasattr(signal, "SIGBREAK"):
@@ -106,6 +160,8 @@ def run_console_mode(server: ReceiverServer, state_manager: AppStateManager, aut
     if auto_start:
         if not server.start():
             logger.error("Failed to start receiver server. Exiting.")
+            if gamepad_backend is not None:
+                gamepad_backend.close()
             return 1
 
     try:
@@ -115,6 +171,11 @@ def run_console_mode(server: ReceiverServer, state_manager: AppStateManager, aut
         logger.info("Keyboard interrupt received.")
     finally:
         server.stop()
+        if gamepad_backend is not None:
+            try:
+                gamepad_backend.close()
+            except Exception as err:
+                logger.warning("Error closing gamepad backend: %s", err)
         logger.info("Application shut down cleanly.")
 
     return 0
@@ -128,16 +189,32 @@ def main() -> int:
     configure_logging(args.log_level)
     logger = logging.getLogger("PocketGamepad.Main")
 
-    logger.info("==========================================")
-    logger.info("PocketGamepad Desktop Receiver (Milestone 4)")
-    logger.info("==========================================")
+    logger.info("====================================================")
+    logger.info("PocketGamepad Desktop Receiver (Milestone 5 Phase A)")
+    logger.info("====================================================")
 
     # 1. Initialize State Managers and Input Processor
     state_manager = AppStateManager(default_host=args.host, default_port=args.port)
     controller_state = ControllerStateManager()
     input_processor = InputProcessor()
 
-    # 2. Initialize Receiver Server
+    # 2. Initialize Virtual Controller Backend safely (non-fatal if unavailable)
+    gamepad_backend = create_gamepad_backend(args.backend)
+    if gamepad_backend is not None:
+        try:
+            ok = gamepad_backend.initialize()
+            if not ok:
+                logger.warning(
+                    "Gamepad backend '%s' is unavailable (%s). Continuing in monitoring mode.",
+                    gamepad_backend.name,
+                    gamepad_backend.status_detail,
+                )
+        except Exception as err:
+            logger.warning("Gamepad backend startup error (%s). Continuing in monitoring mode.", err)
+
+    bind_backend_to_state(controller_state, state_manager, gamepad_backend)
+
+    # 3. Initialize Receiver Server
     server = ReceiverServer(
         state_manager=state_manager,
         host=args.host,
@@ -146,9 +223,14 @@ def main() -> int:
         input_processor=input_processor,
     )
 
-    # 3. Choose between GUI mode and Console mode
+    # 4. Choose between GUI mode and Console mode
     if args.console:
-        return run_console_mode(server, state_manager, auto_start=not args.no_auto_start)
+        return run_console_mode(
+            server,
+            state_manager,
+            gamepad_backend=gamepad_backend,
+            auto_start=not args.no_auto_start,
+        )
 
     # GUI Mode (Tkinter)
     try:
@@ -157,16 +239,27 @@ def main() -> int:
             server,
             state_manager,
             controller_state=controller_state,
+            gamepad_backend=gamepad_backend,
             auto_start=not args.no_auto_start,
         )
         app.run()
         return 0
     except ImportError as e:
         logger.warning("Tkinter is not available on this system (%s). Falling back to console mode.", e)
-        return run_console_mode(server, state_manager, auto_start=not args.no_auto_start)
+        return run_console_mode(
+            server,
+            state_manager,
+            gamepad_backend=gamepad_backend,
+            auto_start=not args.no_auto_start,
+        )
     except Exception as e:
         logger.error("Unexpected error in desktop application: %s", e, exc_info=True)
         server.stop()
+        if gamepad_backend is not None:
+            try:
+                gamepad_backend.close()
+            except Exception:
+                pass
         return 1
 
 

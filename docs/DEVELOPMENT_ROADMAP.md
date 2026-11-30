@@ -4,15 +4,15 @@
 
 - Complete milestones in order unless the user explicitly approves a change.
 - Do not begin a later milestone just because it seems easy to add.
-- A milestone is complete only when its acceptance criteria have been tested.
-- Keep the status below current.
+- A milestone or sub-phase is complete only when its acceptance criteria have been tested and its `.md` report has been saved inside `report/` (see `docs/AI_INSTRUCTIONS.md`).
+- Keep the status below synchronized with actual verified progress and saved reports in `report/`.
 - Estimates are approximate for a beginner learning while building; they are not deadlines.
 
 ## 2. Current status
 
-**Current milestone:** Milestone 4 — Controller state and input processing  
-**Status:** Completed and verified by automated unit & WebSocket integration tests; pending physical Android phone verification by the developer  
-**Next authorized milestone:** Milestone 5 — Virtual gamepad backend investigation and integration (pending authorization)
+**Current milestone:** Milestone 5 — Virtual gamepad backend investigation and integration (Phase A complete)  
+**Status:** Selected HIDMaestro 2.x (UMDF2 x64 + Xbox 360 wired profile); driverless `desktop/gamepad/` adapter, `.NET 10` helper project, GUI status display, and automated tests implemented. Awaiting user approval for Phase B (.NET 10 SDK/runtime, `HIDMaestro.Core.dll`, and UMDF2 driver setup) before Windows `joy.cpl` verification.  
+**Next authorized step:** Milestone 5 Phase B — User-approved build & driver installation (pending explicit approval)
 
 ## 3. Milestones
 
@@ -247,8 +247,8 @@ Update this table as work progresses.
 | 1. Mobile controller interface | Complete | UI, multi-touch, 1.5x button scaling verified |
 | 2. Python desktop receiver | Complete | Python desktop foundation, GUI & console modes, clean lifecycle tested |
 | 3. Phone-to-laptop communication | Complete | Verified on physical Android phone and Windows 11 laptop |
-| 4. Input processing | Complete | Live controller_state protocol, validation/dead zones, desktop live display, and disconnect/timeout neutral reset verified by automated tests |
-| 5. Virtual gamepad backend | Not started | Next milestone (starts with backend research & user approval) |
+| 4. Input processing | Complete | Live controller_state protocol, validation/dead zones, desktop live display, and disconnect/timeout neutral reset verified on physical hardware |
+| 5. Virtual gamepad backend | In progress (Phase A complete) | HIDMaestro 2.x UMDF2 backend adapter, `.NET 10` helper project, GUI integration, and driverless tests verified; awaiting Phase B user approval for `.NET 10`/driver install & `joy.cpl` check |
 | 6. Real game testing | Not started | |
 | 7. Reliability and security | Not started | |
 | 8. Polish and packaging | Not started | |

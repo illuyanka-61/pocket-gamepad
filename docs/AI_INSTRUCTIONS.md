@@ -126,5 +126,25 @@ At the end of each implementation task, provide:
 When an approved technical decision changes:
 - Update the relevant architecture or requirements document.
 - Update the roadmap status if milestone progress changes.
-- Keep the documentation consistent with the actual code.
+- Keep the documentation consistent with the actual code and reports in `report/`.
 - Never claim a planned feature is implemented.
+
+## 12. Mandatory phase and milestone reports (`report/`)
+
+Whenever a development milestone, sub-phase (for example, M5 Phase A or Phase B1), or separately approved stage is completed:
+
+1. Create a new Markdown (`.md`) report inside `report/` at the project root before declaring the phase or milestone complete.
+2. Use a descriptive filename identifying the milestone and phase (e.g., `M5-Phase-A-Backend-Architecture.md`, `M5-Phase-B1-Dependency-Build-Verification.md`), and never overwrite earlier reports.
+3. Do not begin the next phase or milestone until the current report has been saved, and include its exact relative path (`report/<filename>.md`) in your final response.
+4. Every report must include these sections where applicable:
+   - **Overview**
+   - **Implementation**
+   - **Files Created**
+   - **Files Modified**
+   - **Technical Details**
+   - **Testing Results** (clearly distinguishing automated tests from physical/manual tests)
+   - **Manual Verification**
+   - **Limitations and Known Issues**
+   - **System Changes and Security Considerations** (explicitly state when no system changes were made)
+   - **Completion Status** (distinguishing completed, partial, and unverified work)
+   - **Next Steps** (without starting the next stage)

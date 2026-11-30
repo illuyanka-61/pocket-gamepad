@@ -23,6 +23,7 @@ from typing import Dict, Optional
 
 from .app_state import AppStateManager, ReceiverState
 from .controller_state import ALL_DIGITAL_BUTTONS, ControllerStateManager, create_neutral_state
+from .gamepad import BackendStatus, GamepadBackend
 from .server import ReceiverServer
 
 logger = logging.getLogger("PocketGamepad.UI")
@@ -56,17 +57,19 @@ class DesktopStatusWindow:
         server: ReceiverServer,
         state_manager: AppStateManager,
         controller_state: Optional[ControllerStateManager] = None,
+        gamepad_backend: Optional[GamepadBackend] = None,
         auto_start: bool = True,
     ):
         self.server = server
         self.state_manager = state_manager
         self.controller_state = controller_state or server.controller_state
+        self.gamepad_backend = gamepad_backend
         self.auto_start = auto_start
 
         self.root = tk.Tk()
         self.root.title("PocketGamepad — Desktop Receiver")
-        self.root.geometry("560x680")
-        self.root.minsize(500, 620)
+        self.root.geometry("560x720")
+        self.root.minsize(500, 660)
         self.root.configure(bg="#12141a")
 
         # Color scheme matching the PocketGamepad dark aesthetic
@@ -91,6 +94,7 @@ class DesktopStatusWindow:
         self._controller_lock = threading.Lock()
         self._latest_controller_snapshot: dict = create_neutral_state()
         self._controller_dirty = True
+        self._backend_dirty = True
         self._is_closing = False
 
         # Controller widget references populated in _build_widgets
@@ -98,6 +102,7 @@ class DesktopStatusWindow:
         self.stick_canvases: Dict[str, dict] = {}
         self.trigger_widgets: Dict[str, dict] = {}
         self.controller_summary_label: Optional[tk.Label] = None
+        self.backend_label: Optional[tk.Label] = None
 
         self._build_widgets()
         self._register_callbacks()
@@ -122,7 +127,7 @@ class DesktopStatusWindow:
 
         tk.Label(
             header_frame,
-            text="Milestone 4: Controller Input Processing",
+            text="Milestone 5 (Phase A): Virtual Controller Integration",
             font=("Segoe UI", 9),
             fg=self.colors["subtext"],
             bg=self.colors["bg"],
@@ -232,6 +237,28 @@ class DesktopStatusWindow:
             justify="left",
         )
         self.error_label.pack(anchor="w", pady=(2, 0))
+
+        tk.Frame(conn_card, height=1, bg=self.colors["border"]).pack(fill=tk.X, pady=6)
+
+        backend_row = tk.Frame(conn_card, bg=self.colors["card_bg"])
+        backend_row.pack(fill=tk.X)
+        tk.Label(
+            backend_row,
+            text="VIRTUAL CONTROLLER BACKEND",
+            font=("Segoe UI", 8, "bold"),
+            fg=self.colors["subtext"],
+            bg=self.colors["card_bg"],
+        ).pack(anchor="w")
+        self.backend_label = tk.Label(
+            backend_row,
+            text="Disabled (Monitoring Only)",
+            font=("Segoe UI", 9, "bold"),
+            fg=self.colors["gray"],
+            bg=self.colors["card_bg"],
+            wraplength=500,
+            justify="left",
+        )
+        self.backend_label.pack(anchor="w")
 
         # Card 2: Live Controller State Monitor
         ctrl_card = tk.Frame(
@@ -433,9 +460,10 @@ class DesktopStatusWindow:
         }
 
     def _schedule_queue_poll(self) -> None:
-        """Periodically checks both connection state queue and controller snapshot flag (~30 FPS)."""
+        """Periodically checks connection queue, controller snapshot, and backend status (~30 FPS)."""
         self._drain_ui_queue()
         self._refresh_controller_display_if_dirty()
+        self._refresh_backend_status_if_dirty()
         if not self._is_closing:
             try:
                 self.root.after(33, self._schedule_queue_poll)
@@ -452,9 +480,45 @@ class DesktopStatusWindow:
             pass
 
     def _register_callbacks(self) -> None:
-        """Subscribes to both connection lifecycle state and controller input state."""
+        """Subscribes to connection lifecycle, controller input, and backend status."""
         self.state_manager.add_listener(self._on_state_changed_threadsafe)
         self.controller_state.add_listener(self._on_controller_state_changed)
+        if self.gamepad_backend is not None:
+            self.gamepad_backend.add_status_listener(self._on_backend_status_changed)
+
+    def _on_backend_status_changed(self, _status: BackendStatus, _detail: str) -> None:
+        with self._controller_lock:
+            self._backend_dirty = True
+
+    def _refresh_backend_status_if_dirty(self) -> None:
+        should_refresh = False
+        with self._controller_lock:
+            if self._backend_dirty:
+                self._backend_dirty = False
+                should_refresh = True
+
+        if not should_refresh or self.backend_label is None:
+            return
+
+        if self.gamepad_backend is None:
+            self.backend_label.config(text="Disabled (Monitoring Only)", fg=self.colors["gray"])
+            return
+
+        status = self.gamepad_backend.status
+        detail = self.gamepad_backend.status_detail
+        status_colors = {
+            BackendStatus.ACTIVE: self.colors["green"],
+            BackendStatus.STARTING: self.colors["amber"],
+            BackendStatus.UNAVAILABLE: self.colors["amber"],
+            BackendStatus.ERROR: self.colors["red"],
+            BackendStatus.CLOSED: self.colors["gray"],
+            BackendStatus.UNINITIALIZED: self.colors["gray"],
+        }
+        color = status_colors.get(status, self.colors["subtext"])
+        label_text = f"{status.value} — {self.gamepad_backend.name}"
+        if detail and status in (BackendStatus.UNAVAILABLE, BackendStatus.ERROR):
+            label_text = f"{status.value} — {detail}"
+        self.backend_label.config(text=label_text, fg=color)
 
     def _on_state_changed_threadsafe(self, new_state: ReceiverState) -> None:
         """Safely queues connection state changes for the Tkinter main thread."""
@@ -636,6 +700,13 @@ class DesktopStatusWindow:
         self._is_closing = True
         self.state_manager.remove_listener(self._on_state_changed_threadsafe)
         self.controller_state.remove_listener(self._on_controller_state_changed)
+        if self.gamepad_backend is not None:
+            self.gamepad_backend.remove_status_listener(self._on_backend_status_changed)
         if self.server.is_running:
             self.server.stop()
+        if self.gamepad_backend is not None:
+            try:
+                self.gamepad_backend.close()
+            except Exception as err:
+                logger.warning("Error closing gamepad backend on exit: %s", err)
         self.root.destroy()

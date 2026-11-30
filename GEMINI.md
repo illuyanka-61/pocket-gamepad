@@ -63,7 +63,8 @@ The developer knows foundational C programming but is still learning web develop
 - Keep `docs/DEVELOPMENT_ROADMAP.md` updated when a milestone's status changes.
 - Update requirements or architecture documents when an approved decision changes.
 - Do not mark a milestone complete until its acceptance criteria have been tested.
-- At the end of each task, report: files changed, what works, tests performed, known limitations, and the next proposed step.
+- Maintain mandatory phase and milestone reports in `report/` (`C:\My Projects\PocketGamepad\report`): create a clearly named `.md` report (for example, `M5-Phase-A-Backend-Architecture.md`) containing all required sections before declaring any phase or milestone complete, include its exact relative path in the final response, and never overwrite earlier reports or advance to the next phase/milestone without creating the current report first. See `docs/AI_INSTRUCTIONS.md` for the full report template.
+- At the end of each task, report: files changed, what works, tests performed, known limitations, report path (when completing a phase or milestone), and the next proposed step.
 
 ## If uncertain
 
